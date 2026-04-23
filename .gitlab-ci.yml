@@ -1,0 +1,47 @@
+stages:
+  - lint
+  - build
+  - deploy
+
+variables:
+  # Using shell runner, the project directory is the runner's workspace
+  # DOCKER_HOST: unix:///var/run/docker.sock # Uncomment if permission issues occur
+  COMPOSE_PROJECT_NAME: pgms_production
+
+before_script:
+  - echo "Starting job for $CI_JOB_STAGE"
+  - docker info || (echo "Docker is not running or runner lacks permissions to docker.sock" && exit 1)
+  - docker compose version || (echo "Docker Compose V2 is missing" && exit 1)
+
+# --- 1. LINT STAGE ---
+flake8_lint:
+  stage: lint
+  script:
+    - echo "Running Python Flake8 Linting (Simulated)"
+    # You can add real flake8 here: docker run --rm -v $(pwd):/app python:3.10-slim pip install flake8 && flake8 /app/services/
+  allow_failure: true
+
+# --- 2. BUILD STAGE ---
+build_images:
+  stage: build
+  script:
+    - echo "Building all Docker images via Compose..."
+    # Build without starting, pulling latest cache if possible
+    - docker compose -f docker-compose.yml build --pull
+
+# --- 3. DEPLOY STAGE ---
+deploy_to_production:
+  stage: deploy
+  script:
+    - echo "Deploying Application via Shell Runner..."
+    # Down existing containers to avoid port conflicts and ensure clean state
+    - docker compose -f docker-compose.yml down --remove-orphans || true
+    # Bring up the newly built stack in detached mode
+    - docker compose -f docker-compose.yml up -d
+    # Cleanup dangling images from old builds to free up disk space
+    - docker image prune -f
+  environment:
+    name: production
+    url: http://localhost
+  only:
+    - main

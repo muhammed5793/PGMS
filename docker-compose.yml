@@ -1,0 +1,195 @@
+services:
+  pgms-db:
+    image: postgres:15
+    container_name: pgms-db
+    environment:
+      POSTGRES_USER: pgms_admin
+      POSTGRES_PASSWORD: pgms_password
+      POSTGRES_MULTIPLE_DATABASES: pgms_auth,pgms_tenant,pgms_room,pgms_rent,pgms_attendance,pgms_complaint,pgms_mess,pgms_notification
+    ports:
+      - "5435:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db-init.sh:/docker-entrypoint-initdb.d/db-init.sh
+
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: auth-service
+    command: >
+      sh -c " until nc -z pgms-db 5432; do
+        echo 'Waiting for DB...';
+        sleep 2;
+      done; python auth-service/manage.py migrate && python auth-service/manage.py runserver 0.0.0.0:8001 "
+    volumes:
+      - ./services:/app
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgres://pgms_admin:pgms_password@pgms-db:5432/pgms_auth
+    depends_on:
+      - pgms-db
+
+  tenant-service:
+    build:
+      context: ./services/tenant-service
+      dockerfile: Dockerfile
+    container_name: tenant-service
+    command: >
+      sh -c " until nc -z pgms-db 5432; do
+        echo 'Waiting for DB...';
+        sleep 2;
+      done; python tenant-service/manage.py migrate && python tenant-service/manage.py runserver 0.0.0.0:8002 "
+    volumes:
+      - ./services:/app
+    ports:
+      - "8002:8002"
+    environment:
+      - DATABASE_URL=postgres://pgms_admin:pgms_password@pgms-db:5432/pgms_tenant
+      - AUTH_SERVICE_URL=http://auth-service:8001
+      - ROOM_SERVICE_URL=http://room-service:8003
+      - RENT_SERVICE_URL=http://rent-service:8004
+      - INTERNAL_API_KEY=pgms-internal-secret-123
+    depends_on:
+      - pgms-db
+
+  room-service:
+    build:
+      context: ./services/room-service
+      dockerfile: Dockerfile
+    container_name: room-service
+    command: >
+      sh -c " until nc -z pgms-db 5432; do
+        echo 'Waiting for DB...';
+        sleep 2;
+      done; python room-service/manage.py migrate && python room-service/manage.py runserver 0.0.0.0:8003 "
+    volumes:
+      - ./services:/app
+    ports:
+      - "8003:8003"
+    environment:
+      - DATABASE_URL=postgres://pgms_admin:pgms_password@pgms-db:5432/pgms_room
+    depends_on:
+      - pgms-db
+
+  rent-service:
+    build:
+      context: ./services/rent-service
+      dockerfile: Dockerfile
+    container_name: rent-service
+    command: >
+      sh -c " until nc -z pgms-db 5432; do
+        echo 'Waiting for DB...';
+        sleep 2;
+      done; python rent-service/manage.py migrate && python rent-service/manage.py runserver 0.0.0.0:8004 "
+    volumes:
+      - ./services:/app
+    ports:
+      - "8004:8004"
+    environment:
+      - DATABASE_URL=postgres://pgms_admin:pgms_password@pgms-db:5432/pgms_rent
+      - NOTIFICATION_SERVICE_URL=http://notification-service:8008
+      - INTERNAL_API_KEY=pgms-internal-secret-123
+    depends_on:
+      - pgms-db
+
+  attendance-service:
+    build:
+      context: ./services/attendance-service
+      dockerfile: Dockerfile
+    container_name: attendance-service
+    command: >
+      sh -c " until nc -z pgms-db 5432; do
+        echo 'Waiting for DB...';
+        sleep 2;
+      done; python attendance-service/manage.py migrate && python attendance-service/manage.py runserver 0.0.0.0:8005 "
+    volumes:
+      - ./services:/app
+    ports:
+      - "8005:8005"
+    environment:
+      - DATABASE_URL=postgres://pgms_admin:pgms_password@pgms-db:5432/pgms_attendance
+    depends_on:
+      - pgms-db
+
+  complaint-service:
+    build:
+      context: ./services/complaint-service
+      dockerfile: Dockerfile
+    container_name: complaint-service
+    command: >
+      sh -c " until nc -z pgms-db 5432; do
+        echo 'Waiting for DB...';
+        sleep 2;
+      done; python complaint-service/manage.py migrate && python complaint-service/manage.py runserver 0.0.0.0:8006 "
+    volumes:
+      - ./services:/app
+    ports:
+      - "8006:8006"
+    environment:
+      - DATABASE_URL=postgres://pgms_admin:pgms_password@pgms-db:5432/pgms_complaint
+      - NOTIFICATION_SERVICE_URL=http://notification-service:8008
+      - INTERNAL_API_KEY=pgms-internal-secret-123
+    depends_on:
+      - pgms-db
+
+  mess-service:
+    build:
+      context: ./services/mess-service
+      dockerfile: Dockerfile
+    container_name: mess-service
+    command: >
+      sh -c " until nc -z pgms-db 5432; do
+        echo 'Waiting for DB...';
+        sleep 2;
+      done; python mess-service/manage.py migrate && python mess-service/manage.py runserver 0.0.0.0:8007 "
+    volumes:
+      - ./services:/app
+    ports:
+      - "8007:8007"
+    environment:
+      - DATABASE_URL=postgres://pgms_admin:pgms_password@pgms-db:5432/pgms_mess
+    depends_on:
+      - pgms-db
+
+  notification-service:
+    build:
+      context: ./services/notification-service
+      dockerfile: Dockerfile
+    container_name: notification-service
+    command: >
+      sh -c " until nc -z pgms-db 5432; do
+        echo 'Waiting for DB...';
+        sleep 2;
+      done; python notification-service/manage.py migrate && python notification-service/manage.py runserver 0.0.0.0:8008 "
+    volumes:
+      - ./services:/app
+    ports:
+      - "8008:8008"
+    environment:
+      - DATABASE_URL=postgres://pgms_admin:pgms_password@pgms-db:5432/pgms_notification
+    depends_on:
+      - pgms-db
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - auth-service
+      - tenant-service
+      - room-service
+      - rent-service
+      - attendance-service
+      - complaint-service
+      - mess-service
+      - notification-service
+
+volumes:
+  pgdata:
+
+

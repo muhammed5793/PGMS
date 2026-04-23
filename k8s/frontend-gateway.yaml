@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-gateway
+  namespace: pgms
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: frontend-gateway
+  template:
+    metadata:
+      labels:
+        app: frontend-gateway
+    spec:
+      containers:
+        - name: frontend-gateway
+          image: pgms_frontend:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-gateway
+  namespace: pgms
+spec:
+  type: LoadBalancer # Or ClusterIP if using an Ingress Controller
+  selector:
+    app: frontend-gateway
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 80
